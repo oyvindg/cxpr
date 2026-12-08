@@ -667,6 +667,9 @@ view_helper_fail:
             return NULL;
         }
         free(source_name);
+        if (target_data->resample_history &&
+            target_data->resample_history[slot] <= (size_t)lookback_offset)
+            target_data->resample_history[slot] = (size_t)lookback_offset + 1u;
         {
             bool typed_views = false;
             const bool int64_value = target_data->program->resample_requirements[slot].result_kind ==

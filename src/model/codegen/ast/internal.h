@@ -47,6 +47,7 @@ typedef struct {
     size_t child_call_count;
     cxpr_model_resample_cse* resample_cse;
     size_t resample_cse_count;
+    size_t* resample_history;
     cxpr_model_c_buf* local_declarations;
     cxpr_model_local_cse* local_cse;
 } cxpr_model_ast_c_target;

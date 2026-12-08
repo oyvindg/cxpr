@@ -411,6 +411,9 @@ cxpr_model_result_kind cxpr_model_compiled_input_result_kind(
 
 /** @brief Return the number of resolved imported child model programs. */
 size_t cxpr_model_compiled_child_count(const cxpr_model_compiled* program);
+/** Borrow the resolved child program while its owning import graph is alive. */
+const cxpr_model_compiled* cxpr_model_compiled_child_program(
+    const cxpr_model_compiled* program, size_t index);
 
 /** @brief Return resolved child model alias/name @p index, or NULL when out of range. */
 const char* cxpr_model_compiled_child_name(const cxpr_model_compiled* program, size_t index);

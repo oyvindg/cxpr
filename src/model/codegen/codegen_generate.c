@@ -203,6 +203,11 @@ bool cxpr_model_compiled_generate_c_ast(const cxpr_model_compiled* program,
         free(state_next_names);
         return false;
     }
+    if (program->resample_requirement_count) {
+        ast_target_data.resample_history = calloc(
+            program->resample_requirement_count, sizeof(*ast_target_data.resample_history));
+        if (!ast_target_data.resample_history) goto oom;
+    }
     if (!cxpr_model_compiled_mark_required_bindings(
             program,
             output_indices,
@@ -880,6 +885,12 @@ bool cxpr_model_compiled_generate_c_ast(const cxpr_model_compiled* program,
         free(current);
     }
     cxpr_model_c_puts(&b, "}\n");
+    if (ast_target_data.resample_history) {
+        cxpr_model_c_printf(&b, "static const size_t %s_resample_history[] = {", safe_name);
+        for (size_t i = 0u; i < program->resample_requirement_count; ++i)
+            cxpr_model_c_printf(&b, "%zuu,", ast_target_data.resample_history[i]);
+        cxpr_model_c_puts(&b, "};\n");
+    }
     if (b.oom) goto oom;
     for (size_t i = 0u; i < program->fused_slot_count; ++i) free(state_next_names[i]);
     free(state_next_names);
@@ -899,6 +910,7 @@ bool cxpr_model_compiled_generate_c_ast(const cxpr_model_compiled* program,
     free(local_cse.exprs);
     free(local_cse.names);
     free(ast_target_data.resample_cse);
+    free(ast_target_data.resample_history);
     free(safe_name);
     cxpr_model_window_plan_free(&window_plan);
     *out_source = b.data;
@@ -930,6 +942,7 @@ fail:
     free(local_cse.exprs);
     free(local_cse.names);
     free(ast_target_data.resample_cse);
+    free(ast_target_data.resample_history);
     cxpr_model_window_plan_free(&window_plan);
     free(b.data);
     return false;

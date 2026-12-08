@@ -367,6 +367,11 @@ size_t cxpr_model_compiled_child_count(const cxpr_model_compiled* program) {
     return program ? program->child_count : 0u;
 }
 
+const cxpr_model_compiled* cxpr_model_compiled_child_program(
+    const cxpr_model_compiled* program, size_t index) {
+    return program && index < program->child_count ? program->children[index].program : NULL;
+}
+
 const char* cxpr_model_compiled_child_name(const cxpr_model_compiled* program, size_t index) {
     return program && index < program->child_count ? program->children[index].name : NULL;
 }
