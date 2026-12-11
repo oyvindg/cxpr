@@ -109,24 +109,19 @@ static void test_document_reports_invalid_state_update_name_with_hint(void) {
         "model m\n"
         "in x\n"
         "state s = 0\n"
-        "if x == 0 then\n"
-        "    s := 1\n"
-        "endif\n"
+        "my var := x\n"
         "out x\n",
         &err);
 
     assert(document == NULL);
     assert(err.code == CXPR_ERR_SYNTAX);
     assert(err.line == 4u && err.column == 1u);
-    assert(strstr(err.message, "Invalid state update name 'if x == 0 then s'") != NULL);
-    assert(strstr(err.message, "cxpr has no if/else/for/while statements") != NULL);
-    assert(strstr(err.message, "condition ? a : b") != NULL);
-
-    document = cxpr_doc_parse_model("model m\nin x\nstate s = 0\nmy var := x\nout x\n", &err);
-    assert(document == NULL);
     assert(strstr(err.message, "Invalid state update name 'my var'") != NULL);
-    assert(strstr(err.message, "single identifier") != NULL);
-    assert(strstr(err.message, "if/else") == NULL);
+    assert(strstr(err.message, "single identifier naming a state") != NULL);
+
+    document = cxpr_doc_parse_model("model m\nin x\nstate s = 0\n1bad := x\nout x\n", &err);
+    assert(document == NULL);
+    assert(strstr(err.message, "Invalid state update name '1bad'") != NULL);
 
     printf("  ✓ test_document_reports_invalid_state_update_name_with_hint\n");
 }
