@@ -1435,7 +1435,8 @@ static void test_validate_rejects_duplicate_state_declaration(void) {
 
     assert(!cxpr_model_validate(model, &err));
     assert(err.code == CXPR_ERR_SYNTAX);
-    assert(strcmp(err.message, "Duplicate binding") == 0);
+    assert(strcmp(err.message, "Duplicate binding 'r' (first declared at line 3). Declare the state only once.") == 0);
+    assert(err.line == 4u && err.column == 1u);
 
     cxpr_model_free(model);
     printf("  ✓ test_validate_rejects_duplicate_state_declaration\n");
@@ -1453,10 +1454,50 @@ static void test_validate_rejects_duplicate_state_update(void) {
 
     assert(!cxpr_model_validate(model, &err));
     assert(err.code == CXPR_ERR_SYNTAX);
-    assert(strcmp(err.message, "Duplicate state update") == 0);
+    assert(strcmp(err.message, "Duplicate state update 'score' (first declared at line 4). "
+                  "A state takes one update; combine them into a single `:=`.") == 0);
+    assert(err.line == 5u && err.column == 1u);
 
     cxpr_model_free(model);
     printf("  ✓ test_validate_rejects_duplicate_state_update\n");
+}
+
+static void test_validate_reports_state_and_binding_clash_position(void) {
+    cxpr_error err = {0};
+    cxpr_model* model = parse_model_ok(
+        "model state_binding_clash\n"
+        "in x\n"
+        "state wave = 0\n"
+        "y = 1\n"
+        "wave = x\n"
+        "out y\n");
+
+    assert(!cxpr_model_validate(model, &err));
+    assert(err.code == CXPR_ERR_SYNTAX);
+    assert(strcmp(err.message, "Duplicate binding 'wave' (first declared at line 3). "
+                  "To change the state use `:=`, not `=`; if the value is not carried "
+                  "between ticks, remove the `state` declaration.") == 0);
+    assert(err.line == 5u && err.column == 1u);
+
+    cxpr_model_free(model);
+    printf("  ✓ test_validate_reports_state_and_binding_clash_position\n");
+}
+
+static void test_validate_reports_unknown_symbol_binding_position(void) {
+    cxpr_error err = {0};
+    cxpr_model* model = parse_model_ok(
+        "model unknown_symbol_position\n"
+        "in x\n"
+        "y = x > nope\n"
+        "out y\n");
+
+    assert(!cxpr_model_validate(model, &err));
+    assert(err.code == CXPR_ERR_UNKNOWN_IDENTIFIER);
+    assert(strcmp(err.message, "Expression references unknown symbol 'nope'") == 0);
+    assert(err.line == 3u && err.column == 1u);
+
+    cxpr_model_free(model);
+    printf("  ✓ test_validate_reports_unknown_symbol_binding_position\n");
 }
 
 static void test_validate_accepts_conditional_state_update(void) {
@@ -6362,6 +6403,8 @@ int main(void) {
     test_reject_update_state_block_syntax();
     test_validate_rejects_duplicate_state_declaration();
     test_validate_rejects_duplicate_state_update();
+    test_validate_reports_state_and_binding_clash_position();
+    test_validate_reports_unknown_symbol_binding_position();
     test_validate_accepts_conditional_state_update();
     test_reject_invalid_out_assignment_name();
     test_literal_output_expression_uses_implicit_value();

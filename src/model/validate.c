@@ -354,14 +354,37 @@ static bool cxpr_model_validate_symbols(const cxpr_model* model, cxpr_error* err
                     (model->bindings[i].kind == CXPR_MODEL_BINDING_STATE_UPDATE &&
                      model->bindings[j].kind == CXPR_MODEL_BINDING_STATE);
                 if (state_pair) continue;
-                if (model->bindings[i].kind == CXPR_MODEL_BINDING_STATE_UPDATE &&
-                    model->bindings[j].kind == CXPR_MODEL_BINDING_STATE_UPDATE) {
-                    cxpr_model_set_error(err, CXPR_ERR_SYNTAX,
-                                         "Duplicate state update", 0, 0);
+                {
+                    /* Point at the later declaration, name the earlier one, and say how to fix it. */
+                    static CXPR_THREAD_LOCAL char message[384];
+                    const cxpr_model_binding_kind first = model->bindings[i].kind;
+                    const cxpr_model_binding_kind second = model->bindings[j].kind;
+                    const char* name = model->bindings[j].name ? model->bindings[j].name : "";
+                    const char* label = "Duplicate binding";
+                    const char* fix = "Rename one of them.";
+                    char where[48] = "";
+                    if (first == CXPR_MODEL_BINDING_STATE_UPDATE &&
+                        second == CXPR_MODEL_BINDING_STATE_UPDATE) {
+                        label = "Duplicate state update";
+                        fix = "A state takes one update; combine them into a single `:=`.";
+                    } else if (first == CXPR_MODEL_BINDING_STATE &&
+                               second == CXPR_MODEL_BINDING_STATE) {
+                        fix = "Declare the state only once.";
+                    } else if (first == CXPR_MODEL_BINDING_STATE) {
+                        fix = "To change the state use `:=`, not `=`; if the value is not "
+                              "carried between ticks, remove the `state` declaration.";
+                    }
+                    if (model->bindings[i].has_span) {
+                        snprintf(where, sizeof(where), " (first declared at line %zu)",
+                                 model->bindings[i].span.start.line);
+                    }
+                    snprintf(message, sizeof(message), "%s '%s'%s. %s", label, name, where, fix);
+                    cxpr_model_set_error(
+                        err, CXPR_ERR_SYNTAX, message,
+                        model->bindings[j].has_span ? model->bindings[j].span.start.line : 0u,
+                        model->bindings[j].has_span ? model->bindings[j].span.start.column + 1u : 0u);
                     return false;
                 }
-                cxpr_model_set_error(err, CXPR_ERR_SYNTAX, "Duplicate binding", 0, 0);
-                return false;
             }
         }
     }
@@ -689,6 +712,11 @@ bool cxpr_model_validate_with_external_refs(const cxpr_model* model,
                 external_refs,
                 external_ref_count,
                 err)) {
+            if (err && err->line == 0u && model->constants[i].has_span) {
+                err->position = model->constants[i].span.start.offset;
+                err->line = model->constants[i].span.start.line;
+                err->column = model->constants[i].span.start.column + 1u;
+            }
             cxpr_registry_free(function_registry);
             return false;
         }
@@ -715,6 +743,11 @@ bool cxpr_model_validate_with_external_refs(const cxpr_model* model,
                 external_refs,
                 external_ref_count,
                 err)) {
+            if (err && err->line == 0u && model->bindings[i].has_span) {
+                err->position = model->bindings[i].span.start.offset;
+                err->line = model->bindings[i].span.start.line;
+                err->column = model->bindings[i].span.start.column + 1u;
+            }
             cxpr_registry_free(function_registry);
             return false;
         }
