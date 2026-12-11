@@ -103,6 +103,34 @@ static void test_manifest_document_rejects_model_syntax_without_extension(void) 
     printf("  ✓ test_manifest_document_rejects_model_syntax_without_extension\n");
 }
 
+static void test_document_reports_invalid_state_update_name_with_hint(void) {
+    cxpr_error err = {0};
+    cxpr_doc* document = cxpr_doc_parse_model(
+        "model m\n"
+        "in x\n"
+        "state s = 0\n"
+        "if x == 0 then\n"
+        "    s := 1\n"
+        "endif\n"
+        "out x\n",
+        &err);
+
+    assert(document == NULL);
+    assert(err.code == CXPR_ERR_SYNTAX);
+    assert(err.line == 4u && err.column == 1u);
+    assert(strstr(err.message, "Invalid state update name 'if x == 0 then s'") != NULL);
+    assert(strstr(err.message, "cxpr has no if/else/for/while statements") != NULL);
+    assert(strstr(err.message, "condition ? a : b") != NULL);
+
+    document = cxpr_doc_parse_model("model m\nin x\nstate s = 0\nmy var := x\nout x\n", &err);
+    assert(document == NULL);
+    assert(strstr(err.message, "Invalid state update name 'my var'") != NULL);
+    assert(strstr(err.message, "single identifier") != NULL);
+    assert(strstr(err.message, "if/else") == NULL);
+
+    printf("  ✓ test_document_reports_invalid_state_update_name_with_hint\n");
+}
+
 static void test_document_model_extension_exposes_model_view(void) {
     const char* source =
         "project { name = \"example_host\" }\n"
@@ -1133,6 +1161,7 @@ int main(void) {
     printf("Running cxpr document tests...\n");
     test_manifest_document_accepts_host_blocks_without_model();
     test_manifest_document_rejects_model_syntax_without_extension();
+    test_document_reports_invalid_state_update_name_with_hint();
     test_document_model_extension_exposes_model_view();
     test_document_input_defaults_lower_to_params();
     test_document_exposes_owned_syntax_tree();

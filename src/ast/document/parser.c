@@ -139,6 +139,58 @@ static bool cxpr_doc_ast_is_ident(const char* s) {
     return true;
 }
 
+/*
+ * Builds "Invalid state update name '<text>': ..." with the offending text
+ * (whitespace collapsed, truncated) and a hint. The buffer is thread-local, as
+ * for other dynamic error messages. Statement keywords from other languages
+ * (if/else/...) get a hint that cxpr uses conditional expressions instead.
+ */
+static const char* cxpr_doc_ast_invalid_update_name_message(const char* name) {
+    static CXPR_THREAD_LOCAL char message[320];
+    char shown[48];
+    size_t n = 0u;
+    bool pending_space = false;
+    bool truncated = false;
+    bool foreign_statement;
+    size_t keyword_len = 0u;
+
+    for (const char* c = name ? name : ""; *c; ++c) {
+        if (isspace((unsigned char)*c)) {
+            pending_space = n > 0u;
+            continue;
+        }
+        if (n + 2u >= sizeof(shown)) {
+            truncated = true;
+            break;
+        }
+        if (pending_space) {
+            shown[n++] = ' ';
+            pending_space = false;
+        }
+        shown[n++] = *c;
+    }
+    shown[n] = '\0';
+
+    while (isalpha((unsigned char)shown[keyword_len])) keyword_len++;
+    foreign_statement =
+        (keyword_len == 2u && strncmp(shown, "if", 2u) == 0) ||
+        (keyword_len == 4u && (strncmp(shown, "else", 4u) == 0 || strncmp(shown, "then", 4u) == 0)) ||
+        (keyword_len == 5u && strncmp(shown, "endif", 5u) == 0) ||
+        (keyword_len == 3u && strncmp(shown, "end", 3u) == 0) ||
+        (keyword_len == 3u && strncmp(shown, "for", 3u) == 0) ||
+        (keyword_len == 5u && strncmp(shown, "while", 5u) == 0);
+
+    snprintf(message, sizeof(message),
+             "Invalid state update name '%s%s': the left side of ':=' must be a single "
+             "identifier naming a state declared with `state`.%s",
+             shown, truncated ? "..." : "",
+             foreign_statement
+                 ? " cxpr has no if/else/for/while statements; write a conditional as an "
+                   "expression, `condition ? a : b`, and update the state once."
+                 : "");
+    return message;
+}
+
 static char* cxpr_doc_ast_trim_in_place(char* s);
 
 static bool cxpr_doc_ast_split_output_role(char* text,
@@ -756,7 +808,8 @@ static bool cxpr_doc_ast_assign_name_update(cxpr_doc_ast_node* node,
     expr = cxpr_doc_ast_trim_in_place(op + 2);
     if (!cxpr_doc_ast_is_ident(name)) {
         cxpr_doc_ast_set_error(err, CXPR_ERR_SYNTAX,
-                                    "Invalid state update name", line, column);
+                                    cxpr_doc_ast_invalid_update_name_message(name),
+                                    line, column);
         return false;
     }
     node->name = cxpr_strdup(name);
@@ -829,7 +882,8 @@ static bool cxpr_doc_ast_assign_initial_state_update(
     update_expr = cxpr_doc_ast_trim_in_place(op + 2);
     if (!cxpr_doc_ast_is_ident(name)) {
         cxpr_doc_ast_set_error(err, CXPR_ERR_SYNTAX,
-                                    "Invalid state update name", line, column);
+                                    cxpr_doc_ast_invalid_update_name_message(name),
+                                    line, column);
         return false;
     }
     if (*update_expr == '\0' || *initial_expr == '\0') {
